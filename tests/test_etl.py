@@ -15,73 +15,70 @@ from src.ecommerce_retention.etl import (
     orders_records_to_dataframe,
 )
 
-
-def _dirty_filter_rows() -> list[dict[str, object]]:
-    """Build test rows covering C-cancelled, TEST SKU, and non-positive rules."""
-    return [
-        {
-            "order_id": "5001",
-            "product_code": "SKU10",
-            "order_date": "2010-01-15",
-            "quantity": 3,
-            "unit_price": 12.5,
-            "customer_id": 1001,
-        },
-        {
-            "order_id": "C5002",
-            "product_code": "SKU10",
-            "order_date": "2010-01-16",
-            "quantity": 2,
-            "unit_price": 12.5,
-            "customer_id": 1002,
-        },
-        {
-            "order_id": " c5003",
-            "product_code": "SKU11",
-            "order_date": "2010-01-17",
-            "quantity": 1,
-            "unit_price": 5.0,
-            "customer_id": 1003,
-        },
-        {
-            "order_id": "5004",
-            "product_code": "TEST-ITEM",
-            "order_date": "2010-01-18",
-            "quantity": 1,
-            "unit_price": 9.0,
-            "customer_id": 1004,
-        },
-        {
-            "order_id": "5005",
-            "product_code": "SKU12",
-            "order_date": "2010-01-19",
-            "quantity": 0,
-            "unit_price": 10.0,
-            "customer_id": 1005,
-        },
-        {
-            "order_id": "5006",
-            "product_code": "SKU13",
-            "order_date": "2010-01-20",
-            "quantity": 2,
-            "unit_price": 0.0,
-            "customer_id": 1006,
-        },
-        {
-            "order_id": "5007",
-            "product_code": "SKU14",
-            "order_date": "2010-01-21",
-            "quantity": 2,
-            "unit_price": -4.0,
-            "customer_id": 1007,
-        },
-    ]
+DIRTY_FILTER_ROWS: list[dict[str, object]] = [
+    {
+        "order_id": "5001",
+        "product_code": "SKU10",
+        "order_date": "2010-01-15",
+        "quantity": 3,
+        "unit_price": 12.5,
+        "customer_id": 1001,
+    },
+    {
+        "order_id": "C5002",
+        "product_code": "SKU10",
+        "order_date": "2010-01-16",
+        "quantity": 2,
+        "unit_price": 12.5,
+        "customer_id": 1002,
+    },
+    {
+        "order_id": " c5003",
+        "product_code": "SKU11",
+        "order_date": "2010-01-17",
+        "quantity": 1,
+        "unit_price": 5.0,
+        "customer_id": 1003,
+    },
+    {
+        "order_id": "5004",
+        "product_code": "TEST-ITEM",
+        "order_date": "2010-01-18",
+        "quantity": 1,
+        "unit_price": 9.0,
+        "customer_id": 1004,
+    },
+    {
+        "order_id": "5005",
+        "product_code": "SKU12",
+        "order_date": "2010-01-19",
+        "quantity": 0,
+        "unit_price": 10.0,
+        "customer_id": 1005,
+    },
+    {
+        "order_id": "5006",
+        "product_code": "SKU13",
+        "order_date": "2010-01-20",
+        "quantity": 2,
+        "unit_price": 0.0,
+        "customer_id": 1006,
+    },
+    {
+        "order_id": "5007",
+        "product_code": "SKU14",
+        "order_date": "2010-01-21",
+        "quantity": 2,
+        "unit_price": -4.0,
+        "customer_id": 1007,
+    },
+]
 
 
 def test_clean_retail_data_filters_cancelled_test_and_non_positive() -> None:
     """Verify ETL strips C-cancelled orders, TEST SKUs, and qty/unit_price <= 0."""
     # Arrange
-    raw = pd.DataFrame(_dirty_filter_rows())
+    raw = pd.DataFrame(DIRTY_FILTER_ROWS)
 
     # Act
     cleaned, stats = clean_retail_data_with_stats(raw)

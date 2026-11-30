@@ -44,70 +44,67 @@ def test_cohort_summary_endpoint_returns_offline_benchmark() -> None:
     assert "1" in body["mom_avg_retention"]
 
 
-def _mixed_api_orders() -> dict[str, list[dict[str, object]]]:
-    """Build API payload mixing valid orders and dirty records."""
-    return {
-        "orders": [
-            {
-                "order_id": "5001",
-                "product_code": "SKU01",
-                "order_date": "2010-01-05",
-                "quantity": 2,
-                "unit_price": 15.0,
-                "customer_id": 1001,
-            },
-            {
-                "order_id": "5002",
-                "product_code": "SKU02",
-                "order_date": "2010-02-05",
-                "quantity": 1,
-                "unit_price": 20.0,
-                "customer_id": "1001",
-            },
-            {
-                "order_id": "5003",
-                "product_code": "SKU03",
-                "order_date": "2010-01-12",
-                "quantity": 1,
-                "unit_price": 10.0,
-                "customer_id": 1002.0,
-            },
-            {
-                "order_id": "C5004",
-                "product_code": "SKU04",
-                "order_date": "2010-01-15",
-                "quantity": 1,
-                "unit_price": 10.0,
-                "customer_id": 1003,
-            },
-            {
-                "order_id": "5005",
-                "product_code": "TEST-99",
-                "order_date": "2010-01-16",
-                "quantity": 1,
-                "unit_price": 10.0,
-                "customer_id": 1004,
-            },
-            {
-                "order_id": "5006",
-                "product_code": "SKU05",
-                "order_date": "2010-01-17",
-                "quantity": 1,
-                "unit_price": 0.0,
-                "customer_id": 1005,
-            },
-        ]
-    }
+MIXED_API_ORDERS: dict[str, list[dict[str, object]]] = {
+    "orders": [
+        {
+            "order_id": "5001",
+            "product_code": "SKU01",
+            "order_date": "2010-01-05",
+            "quantity": 2,
+            "unit_price": 15.0,
+            "customer_id": 1001,
+        },
+        {
+            "order_id": "5002",
+            "product_code": "SKU02",
+            "order_date": "2010-02-05",
+            "quantity": 1,
+            "unit_price": 20.0,
+            "customer_id": "1001",
+        },
+        {
+            "order_id": "5003",
+            "product_code": "SKU03",
+            "order_date": "2010-01-12",
+            "quantity": 1,
+            "unit_price": 10.0,
+            "customer_id": 1002.0,
+        },
+        {
+            "order_id": "C5004",
+            "product_code": "SKU04",
+            "order_date": "2010-01-15",
+            "quantity": 1,
+            "unit_price": 10.0,
+            "customer_id": 1003,
+        },
+        {
+            "order_id": "5005",
+            "product_code": "TEST-99",
+            "order_date": "2010-01-16",
+            "quantity": 1,
+            "unit_price": 10.0,
+            "customer_id": 1004,
+        },
+        {
+            "order_id": "5006",
+            "product_code": "SKU05",
+            "order_date": "2010-01-17",
+            "quantity": 1,
+            "unit_price": 0.0,
+            "customer_id": 1005,
+        },
+    ]
+}
 
 
 def test_analyze_endpoint_filters_dirty_orders_and_builds_cohorts() -> None:
     """Verify POST /analyze cleans noisy records and returns cohort retention."""
     # Arrange
     client = TestClient(create_app())
-    payload = _mixed_api_orders()
 
     # Act
-    response = client.post("/analyze", json=payload)
+    response = client.post("/analyze", json=MIXED_API_ORDERS)
 
     # Assert
     assert response.status_code == 200
