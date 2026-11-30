@@ -1,10 +1,41 @@
-# Dataset
+# Datasets & Generated Outputs
 *.csv
 *.xlsx
+artifacts/
+output/
 
-# Python Junk
+# Environment & Secrets (MANDATORY for Check 4.1)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.cert
+id_rsa
+secrets/
+
+# Python & Virtual Environments
 __pycache__/
-*.pyc
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+coverage.xml
+htmlcov/
+dist/
+build/
+*.egg-info/
 
 # Jupyter Checkpoints
 .ipynb_checkpoints/
+
+# OS & IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
