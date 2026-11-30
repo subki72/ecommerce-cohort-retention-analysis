@@ -65,6 +65,16 @@ def test_cli_demo_missing_csv_fallback_writes_artifacts(tmp_path: Path) -> None:
     assert "# E-Commerce Cohort Retention Summary" in md_out.read_text(encoding="utf-8")
 
 
+def test_cli_demo_synthetic_output_dir_writes_default_chart(tmp_path: Path) -> None:
+    """Verify CLI --demo --synthetic --output-dir matches CI smoke contract."""
+    out_dir = tmp_path / "retention-ci-out"
+
+    exit_code = cli_main.main(["--demo", "--synthetic", "--output-dir", str(out_dir)])
+
+    assert exit_code == 0
+    assert (out_dir / "cohort_retention_heatmap.png").is_file()
+
+
 def test_config_and_cli_reject_invalid_environment(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

@@ -47,6 +47,12 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--rows", type=int, default=None, help="Synthetic row count override.")
     parser.add_argument("--seed", type=int, default=None, help="Synthetic random seed override.")
     parser.add_argument(
+        "--output-dir",
+        type=Path,
+        default=None,
+        help="Optional output directory for generated chart artifact.",
+    )
+    parser.add_argument(
         "--output-chart",
         type=Path,
         default=None,
@@ -115,7 +121,8 @@ def run_demo(args: argparse.Namespace, settings: RetentionSettings) -> int:
     summary_json = format_summary_json(analysis, cleaning_stats=stats, source=source)
     summary_md = format_summary_markdown(analysis, cleaning_stats=stats, source=source)
 
-    chart_path = args.output_chart or (Path(settings.output_dir) / "cohort_retention_heatmap.png")
+    output_dir = args.output_dir or Path(settings.output_dir)
+    chart_path = args.output_chart or (output_dir / "cohort_retention_heatmap.png")
     render_cohort_heatmap(analysis.cohort_counts, analysis.retention_matrix, chart_path)
     _write_optional_outputs(args, summary_json, summary_md)
 
