@@ -78,9 +78,7 @@ def render_cohort_heatmap(
 
     dest = Path(output_path)
     dest.parent.mkdir(parents=True, exist_ok=True)
-    baseline = (
-        cohort_counts[1] if 1 in cohort_counts.columns else cohort_counts.iloc[:, 0]
-    )
+    baseline = cohort_counts[1] if 1 in cohort_counts.columns else cohort_counts.iloc[:, 0]
     cohort_size_df = pd.DataFrame(
         {"Users": baseline.fillna(0).astype(int).values},
         index=retention_matrix.index,
@@ -108,8 +106,7 @@ def serialize_retention_matrix(
     serialized: dict[str, dict[str, float | None]] = {}
     for cohort_label, row in retention_matrix.iterrows():
         serialized[str(cohort_label)] = {
-            str(col): None if pd.isna(val) else round(float(val), 4)
-            for col, val in row.items()
+            str(col): None if pd.isna(val) else round(float(val), 4) for col, val in row.items()
         }
     return serialized
 

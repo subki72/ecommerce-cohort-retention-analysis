@@ -135,9 +135,7 @@ def _allocate_monthly_cohorts(months: int, clean_target: int) -> list[int]:
     """Allocate declining cohort sizes across months within clean_target budget."""
     weights = np.linspace(1.0, 0.14, months)
     total_customers = max(months, int(clean_target / 3.4))
-    raw_sizes = np.maximum(
-        1, np.round(weights / weights.sum() * total_customers).astype(int)
-    )
+    raw_sizes = np.maximum(1, np.round(weights / weights.sum() * total_customers).astype(int))
     while int(raw_sizes.sum()) > clean_target:
         largest_idx = int(np.argmax(raw_sizes))
         if raw_sizes[largest_idx] <= 1:
@@ -160,9 +158,7 @@ def _build_initial_cohort_orders(
             if len(initial_orders) >= clean_target:
                 return cohort_customers, initial_orders
             cohort_customers.append((next_cid, m_idx))
-            initial_orders.append(
-                _make_order_record(rng, len(initial_orders), m_idx, next_cid)
-            )
+            initial_orders.append(_make_order_record(rng, len(initial_orders), m_idx, next_cid))
             next_cid += 1
     return cohort_customers, initial_orders
 
@@ -206,16 +202,12 @@ def generate_synthetic_retail_orders(
         raise ValueError(f"months must be positive, got {months}.")
 
     rng = np.random.default_rng(seed)
-    noise_count = (
-        max(NOISE_TEMPLATE_COUNT, int(num_rows * 0.08)) if num_rows >= 25 else 0
-    )
+    noise_count = max(NOISE_TEMPLATE_COUNT, int(num_rows * 0.08)) if num_rows >= 25 else 0
     noise_count = min(noise_count, max(0, num_rows - months))
     clean_target = num_rows - noise_count
 
     cohort_sizes = _allocate_monthly_cohorts(months, clean_target)
-    cohort_customers, initial_orders = _build_initial_cohort_orders(
-        rng, cohort_sizes, clean_target
-    )
+    cohort_customers, initial_orders = _build_initial_cohort_orders(rng, cohort_sizes, clean_target)
     repeat_budget = max(0, clean_target - len(initial_orders))
     repeats = _sample_repeat_orders(
         rng, cohort_customers, months, len(initial_orders), repeat_budget
@@ -237,18 +229,14 @@ def load_retail_data(
 ) -> tuple[pd.DataFrame, str]:
     """Load retail orders from CSV with safe offline synthetic fallback."""
     if csv_path is None:
-        return generate_synthetic_retail_orders(
-            num_rows=synthetic_rows, seed=seed
-        ), "synthetic"
+        return generate_synthetic_retail_orders(num_rows=synthetic_rows, seed=seed), "synthetic"
 
     resolved = Path(csv_path)
     if resolved.is_file():
         try:
             df = pd.read_csv(resolved, header=0)
         except (OSError, pd.errors.EmptyDataError, pd.errors.ParserError) as exc:
-            raise ValueError(
-                f"Failed to parse retail CSV at {resolved}: {exc}"
-            ) from exc
+            raise ValueError(f"Failed to parse retail CSV at {resolved}: {exc}") from exc
         logger.info("Loaded %d rows from CSV: %s", len(df), resolved)
         return df, f"csv:{resolved.name}"
 
@@ -287,15 +275,11 @@ def _filter_dates_and_customers(df: pd.DataFrame) -> tuple[pd.DataFrame, int, in
 
 def _filter_orders_and_values(df: pd.DataFrame) -> tuple[pd.DataFrame, int, int, int]:
     """Filter cancelled orders, TEST items, and non-positive quantity/unit_price rows."""
-    non_cancelled = ~df["order_id"].astype(str).str.strip().str.upper().str.startswith(
-        "C"
-    )
+    non_cancelled = ~df["order_id"].astype(str).str.strip().str.upper().str.startswith("C")
     removed_cancelled = int((~non_cancelled).sum())
     work = df[non_cancelled].copy()
 
-    non_test = ~work["product_code"].astype(str).str.upper().str.contains(
-        "TEST", na=False
-    )
+    non_test = ~work["product_code"].astype(str).str.upper().str.contains("TEST", na=False)
     removed_test = int((~non_test).sum())
     work = work[non_test].copy()
 
@@ -320,8 +304,8 @@ def clean_retail_data_with_stats(
         return df.copy(), CleaningStats(0, 0, 0, 0, 0, 0, 0, 0)
 
     df_step1, removed_dates, removed_ids = _filter_dates_and_customers(df)
-    df_clean, removed_cancelled, removed_test, removed_qty_price = (
-        _filter_orders_and_values(df_step1)
+    df_clean, removed_cancelled, removed_test, removed_qty_price = _filter_orders_and_values(
+        df_step1
     )
 
     valid_rows = len(df_clean)

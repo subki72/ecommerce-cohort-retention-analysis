@@ -65,9 +65,7 @@ def test_format_summary_json_and_markdown_round_trip() -> None:
     payload = format_summary_json(analysis, cleaning_stats=stats, source="synthetic")
     dumped = json.dumps(payload, allow_nan=False)
     loaded = json.loads(dumped)
-    markdown = format_summary_markdown(
-        analysis, cleaning_stats=stats, source="synthetic"
-    )
+    markdown = format_summary_markdown(analysis, cleaning_stats=stats, source="synthetic")
 
     # Assert
     assert loaded["source"] == "synthetic"

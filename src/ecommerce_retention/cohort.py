@@ -55,16 +55,12 @@ def build_cohort_counts(df_clean: pd.DataFrame) -> pd.DataFrame:
     Raises:
         ValueError: If ``order_date`` or ``customer_id`` column is absent.
     """
-    missing = [
-        col for col in ("order_date", "customer_id") if col not in df_clean.columns
-    ]
+    missing = [col for col in ("order_date", "customer_id") if col not in df_clean.columns]
     if missing:
         raise ValueError(f"Missing required cohort columns: {missing}")
 
     if df_clean.empty:
-        logger.warning(
-            "Received empty cleaned DataFrame; returning empty cohort matrix."
-        )
+        logger.warning("Received empty cleaned DataFrame; returning empty cohort matrix.")
         return pd.DataFrame()
 
     work = df_clean[["order_date", "customer_id"]].copy()
@@ -80,11 +76,7 @@ def build_cohort_counts(df_clean: pd.DataFrame) -> pd.DataFrame:
     month_diff = work["invoice_month"].dt.month - work["cohort_month"].dt.month
     work["cohort_index"] = (year_diff * 12) + month_diff + 1
 
-    grouped = (
-        work.groupby(["cohort_month", "cohort_index"])["customer_id"]
-        .nunique()
-        .reset_index()
-    )
+    grouped = work.groupby(["cohort_month", "cohort_index"])["customer_id"].nunique().reset_index()
     cohort_counts = grouped.pivot(
         index="cohort_month",
         columns="cohort_index",
@@ -103,9 +95,7 @@ def compute_retention_matrix(cohort_counts: pd.DataFrame) -> pd.DataFrame:
     if cohort_counts.empty:
         return pd.DataFrame()
 
-    baseline = (
-        cohort_counts[1] if 1 in cohort_counts.columns else cohort_counts.iloc[:, 0]
-    )
+    baseline = cohort_counts[1] if 1 in cohort_counts.columns else cohort_counts.iloc[:, 0]
     safe_baseline = baseline.astype(float).replace(0.0, np.nan)
     retention = cohort_counts.astype(float).divide(safe_baseline, axis=0)
     retention = retention.clip(lower=0.0, upper=1.0).round(4)
@@ -119,9 +109,7 @@ def _extract_cohort_sizes(cohort_counts: pd.DataFrame) -> dict[str, int]:
     """Map formatted cohort months to initial Month-1 acquisition counts."""
     if cohort_counts.empty:
         return {}
-    baseline = (
-        cohort_counts[1] if 1 in cohort_counts.columns else cohort_counts.iloc[:, 0]
-    )
+    baseline = cohort_counts[1] if 1 in cohort_counts.columns else cohort_counts.iloc[:, 0]
     labels = _format_cohort_index_labels(cohort_counts.index)
     return {
         label: int(0 if pd.isna(val) else val)

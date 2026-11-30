@@ -32,9 +32,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="E-Commerce Cohort Retention Analysis CLI",
     )
-    parser.add_argument(
-        "--health", action="store_true", help="Run offline health check and exit."
-    )
+    parser.add_argument("--health", action="store_true", help="Run offline health check and exit.")
     parser.add_argument(
         "--demo",
         action="store_true",
@@ -45,15 +43,9 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Force deterministic offline synthetic retail dataset.",
     )
-    parser.add_argument(
-        "--csv", type=Path, default=None, help="Optional retail CSV file path."
-    )
-    parser.add_argument(
-        "--rows", type=int, default=None, help="Synthetic row count override."
-    )
-    parser.add_argument(
-        "--seed", type=int, default=None, help="Synthetic random seed override."
-    )
+    parser.add_argument("--csv", type=Path, default=None, help="Optional retail CSV file path.")
+    parser.add_argument("--rows", type=int, default=None, help="Synthetic row count override.")
+    parser.add_argument("--seed", type=int, default=None, help="Synthetic random seed override.")
     parser.add_argument(
         "--output-chart",
         type=Path,
@@ -66,15 +58,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--output-md", type=Path, default=None, help="Optional Markdown summary path."
     )
-    parser.add_argument(
-        "--serve", action="store_true", help="Start FastAPI service with Uvicorn."
-    )
-    parser.add_argument(
-        "--host", type=str, default=None, help="Override API bind host."
-    )
-    parser.add_argument(
-        "--port", type=int, default=None, help="Override API bind port."
-    )
+    parser.add_argument("--serve", action="store_true", help="Start FastAPI service with Uvicorn.")
+    parser.add_argument("--host", type=str, default=None, help="Override API bind host.")
+    parser.add_argument("--port", type=int, default=None, help="Override API bind port.")
     return parser
 
 
@@ -100,9 +86,7 @@ def _write_optional_outputs(
     """Persist optional JSON and Markdown summary files when requested."""
     if args.output_json is not None:
         args.output_json.parent.mkdir(parents=True, exist_ok=True)
-        args.output_json.write_text(
-            json.dumps(summary_json, indent=2) + "\n", encoding="utf-8"
-        )
+        args.output_json.write_text(json.dumps(summary_json, indent=2) + "\n", encoding="utf-8")
         logger.info("Wrote JSON summary to %s", args.output_json)
     if args.output_md is not None:
         args.output_md.parent.mkdir(parents=True, exist_ok=True)
@@ -131,9 +115,7 @@ def run_demo(args: argparse.Namespace, settings: RetentionSettings) -> int:
     summary_json = format_summary_json(analysis, cleaning_stats=stats, source=source)
     summary_md = format_summary_markdown(analysis, cleaning_stats=stats, source=source)
 
-    chart_path = args.output_chart or (
-        Path(settings.output_dir) / "cohort_retention_heatmap.png"
-    )
+    chart_path = args.output_chart or (Path(settings.output_dir) / "cohort_retention_heatmap.png")
     render_cohort_heatmap(analysis.cohort_counts, analysis.retention_matrix, chart_path)
     _write_optional_outputs(args, summary_json, summary_md)
 
@@ -167,9 +149,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         host = args.host or settings.api_host
         port = args.port or settings.api_port
         logger.info("Starting FastAPI server on %s:%d", host, port)
-        uvicorn.run(
-            "src.ecommerce_retention.api:app", host=host, port=port, reload=False
-        )
+        uvicorn.run("src.ecommerce_retention.api:app", host=host, port=port, reload=False)
         return 0
     return run_demo(args, settings)
 

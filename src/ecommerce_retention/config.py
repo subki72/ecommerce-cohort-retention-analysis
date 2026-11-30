@@ -8,9 +8,7 @@ from dataclasses import dataclass
 
 from dotenv import load_dotenv
 
-VALID_LOG_LEVELS: frozenset[str] = frozenset(
-    {"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"}
-)
+VALID_LOG_LEVELS: frozenset[str] = frozenset({"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"})
 DEFAULT_CORS_ORIGINS: tuple[str, ...] = (
     "http://localhost:3000",
     "http://127.0.0.1:8000",
@@ -51,9 +49,7 @@ def _parse_positive_int(env_key: str, default: int, *, allow_zero: bool = False)
 
     min_allowed = 0 if allow_zero else 1
     if value < min_allowed:
-        raise ValueError(
-            f"Environment variable {env_key} must be >= {min_allowed}, got {value}."
-        )
+        raise ValueError(f"Environment variable {env_key} must be >= {min_allowed}, got {value}.")
     return value
 
 
@@ -82,23 +78,16 @@ def load_settings(*, load_env_file: bool = True) -> RetentionSettings:
 
     log_level = os.getenv("LOG_LEVEL", "INFO").strip().upper()
     if log_level not in VALID_LOG_LEVELS:
-        raise ValueError(
-            f"LOG_LEVEL must be one of {sorted(VALID_LOG_LEVELS)}, got {log_level!r}."
-        )
+        raise ValueError(f"LOG_LEVEL must be one of {sorted(VALID_LOG_LEVELS)}, got {log_level!r}.")
 
     return RetentionSettings(
         app_env=os.getenv("RETENTION_APP_ENV", "development").strip() or "development",
         log_level=log_level,
-        default_csv_path=os.getenv(
-            "RETENTION_CSV_PATH", "Online Retail Data.csv"
-        ).strip()
+        default_csv_path=os.getenv("RETENTION_CSV_PATH", "Online Retail Data.csv").strip()
         or "Online Retail Data.csv",
         synthetic_rows=_parse_positive_int("RETENTION_SYNTHETIC_ROWS", 2400),
-        synthetic_seed=_parse_positive_int(
-            "RETENTION_SYNTHETIC_SEED", 42, allow_zero=True
-        ),
-        output_dir=os.getenv("RETENTION_OUTPUT_DIR", "artifacts").strip()
-        or "artifacts",
+        synthetic_seed=_parse_positive_int("RETENTION_SYNTHETIC_SEED", 42, allow_zero=True),
+        output_dir=os.getenv("RETENTION_OUTPUT_DIR", "artifacts").strip() or "artifacts",
         api_host=os.getenv("API_HOST", "0.0.0.0").strip() or "0.0.0.0",
         api_port=_parse_positive_int("API_PORT", 8000),
         cors_origins=_parse_cors_origins(os.getenv("CORS_ORIGINS")),

@@ -147,14 +147,10 @@ def create_app(settings: RetentionSettings | None = None) -> FastAPI:
     )
 
     @application.exception_handler(Exception)
-    async def unhandled_exception_handler(
-        request: Request, exc: Exception
-    ) -> JSONResponse:
+    async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
         """Catch unexpected server exceptions without leaking internal stack traces."""
         logger.exception("Unhandled error while serving %s: %s", request.url.path, exc)
-        return JSONResponse(
-            status_code=500, content={"detail": "Internal server error"}
-        )
+        return JSONResponse(status_code=500, content={"detail": "Internal server error"})
 
     _register_routes(application, active_settings)
     return application
