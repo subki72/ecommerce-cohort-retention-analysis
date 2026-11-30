@@ -132,5 +132,5 @@ def configure_logging(level: str = "INFO") -> logging.Logger:
 
     pkg_logger = logging.getLogger("ecommerce_retention")
     pkg_logger.setLevel(numeric_level)
-    logger.info("Configured structured logging at level %s", normalized)
+    logger.debug("Configured structured logging at level %s", normalized)
     return pkg_logger

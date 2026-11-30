@@ -20,7 +20,7 @@ REQUIRED_ORDER_COLUMNS: tuple[str, ...] = (
     "customer_id",
 )
 BASE_START_DATE = dt.date(2010, 1, 1)
-NOISE_TEMPLATE_COUNT = 5
+NOISE_TEMPLATE_COUNT = 6
 NOISE_ROW_TEMPLATES: tuple[dict[str, Any], ...] = (
     {
         "order_id": "C599901",
@@ -60,6 +60,14 @@ NOISE_ROW_TEMPLATES: tuple[dict[str, Any], ...] = (
         "order_date": "not-a-date",
         "quantity": 2,
         "unit_price": 8.0,
+        "customer_id": 10005,
+    },
+    {
+        "order_id": "599906",
+        "product_code": "SKU105",
+        "order_date": "2010-07-15",
+        "quantity": 2,
+        "unit_price": 11.0,
         "customer_id": "invalid_id",
     },
 )
@@ -126,7 +134,7 @@ def _make_order_record(
 def _allocate_monthly_cohorts(months: int, clean_target: int) -> list[int]:
     """Allocate declining cohort sizes across months within clean_target budget."""
     weights = np.linspace(1.0, 0.14, months)
-    total_customers = max(months, int(clean_target / 2.8))
+    total_customers = max(months, int(clean_target / 3.4))
     raw_sizes = np.maximum(
         1, np.round(weights / weights.sum() * total_customers).astype(int)
     )
