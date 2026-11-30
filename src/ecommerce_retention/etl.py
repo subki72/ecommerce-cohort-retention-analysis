@@ -21,6 +21,48 @@ REQUIRED_ORDER_COLUMNS: tuple[str, ...] = (
 )
 BASE_START_DATE = dt.date(2010, 1, 1)
 NOISE_TEMPLATE_COUNT = 5
+NOISE_ROW_TEMPLATES: tuple[dict[str, Any], ...] = (
+    {
+        "order_id": "C599901",
+        "product_code": "SKU101",
+        "order_date": "2010-03-10",
+        "quantity": 2,
+        "unit_price": 14.5,
+        "customer_id": 10001,
+    },
+    {
+        "order_id": "599902",
+        "product_code": "TEST-SKU-01",
+        "order_date": "2010-04-11",
+        "quantity": 1,
+        "unit_price": 9.0,
+        "customer_id": 10002,
+    },
+    {
+        "order_id": "599903",
+        "product_code": "SKU102",
+        "order_date": "2010-05-12",
+        "quantity": -3,
+        "unit_price": 12.0,
+        "customer_id": 10003,
+    },
+    {
+        "order_id": "599904",
+        "product_code": "SKU103",
+        "order_date": "2010-06-14",
+        "quantity": 2,
+        "unit_price": 0.0,
+        "customer_id": 10004,
+    },
+    {
+        "order_id": "599905",
+        "product_code": "SKU104",
+        "order_date": "not-a-date",
+        "quantity": 2,
+        "unit_price": 8.0,
+        "customer_id": "invalid_id",
+    },
+)
 
 logger = logging.getLogger(__name__)
 
@@ -50,55 +92,11 @@ def _build_noisy_retail_rows(count: int) -> list[dict[str, Any]]:
     """Build deterministic dirty retail rows to exercise ETL filtering rules."""
     if count <= 0:
         return []
-    templates: list[dict[str, Any]] = [
-        {
-            "order_id": "C599901",
-            "product_code": "SKU101",
-            "order_date": "2010-03-10",
-            "quantity": 2,
-            "unit_price": 14.5,
-            "customer_id": 10001,
-        },
-        {
-            "order_id": "599902",
-            "product_code": "TEST-SKU-01",
-            "order_date": "2010-04-11",
-            "quantity": 1,
-            "unit_price": 9.0,
-            "customer_id": 10002,
-        },
-        {
-            "order_id": "599903",
-            "product_code": "SKU102",
-            "order_date": "2010-05-12",
-            "quantity": -3,
-            "unit_price": 12.0,
-            "customer_id": 10003,
-        },
-        {
-            "order_id": "599904",
-            "product_code": "SKU103",
-            "order_date": "2010-06-14",
-            "quantity": 2,
-            "unit_price": 0.0,
-            "customer_id": 10004,
-        },
-        {
-            "order_id": "599905",
-            "product_code": "SKU104",
-            "order_date": "not-a-date",
-            "quantity": 2,
-            "unit_price": 8.0,
-            "customer_id": "invalid_id",
-        },
-    ]
     rows: list[dict[str, Any]] = []
     for idx in range(count):
-        base = dict(templates[idx % len(templates)])
-        if base["order_id"].startswith("C"):
-            base["order_id"] = f"C599{idx:03d}"
-        else:
-            base["order_id"] = f"599{idx:03d}"
+        base = dict(NOISE_ROW_TEMPLATES[idx % len(NOISE_ROW_TEMPLATES)])
+        prefix = "C599" if str(base["order_id"]).startswith("C") else "599"
+        base["order_id"] = f"{prefix}{idx:03d}"
         rows.append(base)
     return rows
 
@@ -128,8 +126,7 @@ def _make_order_record(
 def _allocate_monthly_cohorts(months: int, clean_target: int) -> list[int]:
     """Allocate declining cohort sizes across months within clean_target budget."""
     weights = np.linspace(1.0, 0.14, months)
-    avg_orders_per_customer = 2.8
-    total_customers = max(months, int(clean_target / avg_orders_per_customer))
+    total_customers = max(months, int(clean_target / 2.8))
     raw_sizes = np.maximum(
         1, np.round(weights / weights.sum() * total_customers).astype(int)
     )
@@ -139,6 +136,27 @@ def _allocate_monthly_cohorts(months: int, clean_target: int) -> list[int]:
             break
         raw_sizes[largest_idx] -= 1
     return [int(val) for val in raw_sizes]
+
+
+def _build_initial_cohort_orders(
+    rng: np.random.Generator,
+    cohort_sizes: list[int],
+    clean_target: int,
+) -> tuple[list[tuple[int, int]], list[dict[str, Any]]]:
+    """Generate initial acquisition order for every synthetic customer."""
+    cohort_customers: list[tuple[int, int]] = []
+    initial_orders: list[dict[str, Any]] = []
+    next_cid = 10000
+    for m_idx, size in enumerate(cohort_sizes):
+        for _ in range(size):
+            if len(initial_orders) >= clean_target:
+                return cohort_customers, initial_orders
+            cohort_customers.append((next_cid, m_idx))
+            initial_orders.append(
+                _make_order_record(rng, len(initial_orders), m_idx, next_cid)
+            )
+            next_cid += 1
+    return cohort_customers, initial_orders
 
 
 def _sample_repeat_orders(
@@ -173,20 +191,7 @@ def generate_synthetic_retail_orders(
     seed: int = 42,
     months: int = 12,
 ) -> pd.DataFrame:
-    """Generate a deterministic offline retail dataset with cohort decay and dirty rows.
-
-    Args:
-        num_rows: Total number of raw rows to generate (must be >= 1).
-        seed: Random seed controlling reproducible acquisition and retention curves.
-        months: Number of cohort acquisition months to simulate (must be >= 1).
-
-    Returns:
-        DataFrame with ``order_id``, ``product_code``, ``order_date``, ``quantity``,
-        ``unit_price``, and ``customer_id`` columns.
-
-    Raises:
-        ValueError: If ``num_rows`` or ``months`` is not positive.
-    """
+    """Generate deterministic offline retail orders with cohort decay and dirty rows."""
     if num_rows <= 0:
         raise ValueError(f"num_rows must be positive, got {num_rows}.")
     if months <= 0:
@@ -200,39 +205,18 @@ def generate_synthetic_retail_orders(
     clean_target = num_rows - noise_count
 
     cohort_sizes = _allocate_monthly_cohorts(months, clean_target)
-    cohort_customers: list[tuple[int, int]] = []
-    initial_orders: list[dict[str, Any]] = []
-    next_cid = 10000
-
-    for m_idx, size in enumerate(cohort_sizes):
-        for _ in range(size):
-            if len(initial_orders) >= clean_target:
-                break
-            cohort_customers.append((next_cid, m_idx))
-            initial_orders.append(
-                _make_order_record(rng, len(initial_orders), m_idx, next_cid)
-            )
-            next_cid += 1
-
-    repeat_budget = max(0, clean_target - len(initial_orders))
-    repeat_orders = _sample_repeat_orders(
-        rng,
-        cohort_customers,
-        months,
-        len(initial_orders),
-        repeat_budget,
+    cohort_customers, initial_orders = _build_initial_cohort_orders(
+        rng, cohort_sizes, clean_target
     )
-    all_rows = initial_orders + repeat_orders + _build_noisy_retail_rows(noise_count)
+    repeat_budget = max(0, clean_target - len(initial_orders))
+    repeats = _sample_repeat_orders(
+        rng, cohort_customers, months, len(initial_orders), repeat_budget
+    )
+
+    all_rows = initial_orders + repeats + _build_noisy_retail_rows(noise_count)
     perm = rng.permutation(len(all_rows))
     ordered_rows = [all_rows[int(idx)] for idx in perm]
-
-    logger.info(
-        "Generated %d synthetic retail rows (clean_target=%d, noise=%d, seed=%d)",
-        len(ordered_rows),
-        clean_target,
-        noise_count,
-        seed,
-    )
+    logger.info("Generated %d synthetic retail rows (seed=%d)", len(ordered_rows), seed)
     return pd.DataFrame(ordered_rows)
 
 
@@ -243,21 +227,7 @@ def load_retail_data(
     synthetic_rows: int = 2400,
     seed: int = 42,
 ) -> tuple[pd.DataFrame, str]:
-    """Load retail orders from CSV with safe offline synthetic fallback.
-
-    Args:
-        csv_path: Optional path to raw retail CSV file.
-        fallback_to_synthetic: Whether to generate synthetic data when CSV is absent.
-        synthetic_rows: Row count for generated fallback data.
-        seed: Random seed for generated fallback data.
-
-    Returns:
-        Tuple of ``(raw_dataframe, source_label)``.
-
-    Raises:
-        FileNotFoundError: If CSV is missing and ``fallback_to_synthetic`` is False.
-        ValueError: If CSV file cannot be parsed into valid tabular data.
-    """
+    """Load retail orders from CSV with safe offline synthetic fallback."""
     if csv_path is None:
         return generate_synthetic_retail_orders(
             num_rows=synthetic_rows, seed=seed
@@ -277,26 +247,13 @@ def load_retail_data(
     if not fallback_to_synthetic:
         raise FileNotFoundError(f"Retail dataset not found at {resolved}")
 
-    logger.warning(
-        "CSV dataset not found at %s; falling back to offline synthetic retail data.",
-        resolved,
-    )
+    logger.warning("CSV not found at %s; using synthetic fallback dataset.", resolved)
     df_synth = generate_synthetic_retail_orders(num_rows=synthetic_rows, seed=seed)
     return df_synth, "synthetic_fallback"
 
 
 def orders_records_to_dataframe(records: Sequence[Mapping[str, Any]]) -> pd.DataFrame:
-    """Convert structured API order mappings into a validated DataFrame.
-
-    Args:
-        records: Non-empty sequence of order row dictionaries.
-
-    Returns:
-        DataFrame ready for ETL cleaning.
-
-    Raises:
-        ValueError: If ``records`` is empty or lacks mandatory columns.
-    """
+    """Convert structured API order mappings into a validated DataFrame."""
     if not records:
         raise ValueError("Order records payload cannot be empty.")
     df = pd.DataFrame([dict(item) for item in records])
@@ -304,58 +261,60 @@ def orders_records_to_dataframe(records: Sequence[Mapping[str, Any]]) -> pd.Data
     return df
 
 
-def clean_retail_data_with_stats(
-    df: pd.DataFrame,
-) -> tuple[pd.DataFrame, CleaningStats]:
-    """Clean raw retail order records and emit granular removal counters.
-
-    Args:
-        df: Raw order DataFrame containing ``REQUIRED_ORDER_COLUMNS``.
-
-    Returns:
-        Tuple of ``(cleaned_dataframe, cleaning_stats)``.
-
-    Raises:
-        ValueError: If mandatory columns are missing from ``df``.
-    """
-    _validate_columns(df)
-    raw_rows = len(df)
-    if df.empty:
-        empty_stats = CleaningStats(0, 0, 0, 0, 0, 0, 0, 0)
-        return df.copy(), empty_stats
-
-    df_clean = df.copy()
-    df_clean["order_date"] = pd.to_datetime(df_clean["order_date"], errors="coerce")
-    valid_dates = df_clean["order_date"].notna()
+def _filter_dates_and_customers(df: pd.DataFrame) -> tuple[pd.DataFrame, int, int]:
+    """Coerce and validate order_date and customer_id columns."""
+    work = df.copy()
+    work["order_date"] = pd.to_datetime(work["order_date"], errors="coerce")
+    valid_dates = work["order_date"].notna()
     removed_dates = int((~valid_dates).sum())
-    df_clean = df_clean[valid_dates]
+    work = work[valid_dates]
 
-    numeric_ids = pd.to_numeric(df_clean["customer_id"], errors="coerce")
+    numeric_ids = pd.to_numeric(work["customer_id"], errors="coerce")
     valid_ids = numeric_ids.notna() & np.isfinite(numeric_ids)
     removed_ids = int((~valid_ids).sum())
-    df_clean = df_clean[valid_ids].copy()
-    df_clean["customer_id"] = numeric_ids[valid_ids].astype(int).astype(str)
+    work = work[valid_ids].copy()
+    work["customer_id"] = numeric_ids[valid_ids].astype(int).astype(str)
+    return work, removed_dates, removed_ids
 
-    non_cancelled = ~df_clean["order_id"].astype(
-        str
-    ).str.strip().str.upper().str.startswith("C")
+
+def _filter_orders_and_values(df: pd.DataFrame) -> tuple[pd.DataFrame, int, int, int]:
+    """Filter cancelled orders, TEST items, and non-positive quantity/unit_price rows."""
+    non_cancelled = ~df["order_id"].astype(str).str.strip().str.upper().str.startswith(
+        "C"
+    )
     removed_cancelled = int((~non_cancelled).sum())
-    df_clean = df_clean[non_cancelled]
+    work = df[non_cancelled].copy()
 
-    non_test = ~df_clean["product_code"].astype(str).str.upper().str.contains(
+    non_test = ~work["product_code"].astype(str).str.upper().str.contains(
         "TEST", na=False
     )
     removed_test = int((~non_test).sum())
-    df_clean = df_clean[non_test]
+    work = work[non_test].copy()
 
-    df_clean["quantity"] = pd.to_numeric(df_clean["quantity"], errors="coerce")
-    valid_mask = df_clean["quantity"].fillna(0) > 0
-    if "unit_price" in df_clean.columns:
-        df_clean["unit_price"] = pd.to_numeric(df_clean["unit_price"], errors="coerce")
-        valid_mask = valid_mask & (df_clean["unit_price"].fillna(0) > 0)
+    work["quantity"] = pd.to_numeric(work["quantity"], errors="coerce")
+    valid_mask = work["quantity"].fillna(0) > 0
+    if "unit_price" in work.columns:
+        work["unit_price"] = pd.to_numeric(work["unit_price"], errors="coerce")
+        valid_mask = valid_mask & (work["unit_price"].fillna(0) > 0)
 
     removed_qty_price = int((~valid_mask).sum())
-    df_clean = df_clean[valid_mask].reset_index(drop=True)
+    work = work[valid_mask].reset_index(drop=True)
+    return work, removed_cancelled, removed_test, removed_qty_price
+
+
+def clean_retail_data_with_stats(
+    df: pd.DataFrame,
+) -> tuple[pd.DataFrame, CleaningStats]:
+    """Clean raw retail order records and emit granular removal counters."""
+    _validate_columns(df)
+    raw_rows = len(df)
+    if df.empty:
+        return df.copy(), CleaningStats(0, 0, 0, 0, 0, 0, 0, 0)
+
+    df_step1, removed_dates, removed_ids = _filter_dates_and_customers(df)
+    df_clean, removed_cancelled, removed_test, removed_qty_price = (
+        _filter_orders_and_values(df_step1)
+    )
 
     valid_rows = len(df_clean)
     stats = CleaningStats(
